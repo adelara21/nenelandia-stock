@@ -76,8 +76,7 @@ PROVEEDORES = {
         "col_stock": "stock",
         # Colchon de seguridad (18-sep-2026): Bimbidreams deja a veces 1 unidad
         # declarada en articulos que en realidad estan agotados. Todo lo que
-        # venga por debajo de este minimo se manda a Gesio como 0. Solo Bimbi:
-        # en Cambrass el stock bajo es real.
+        # venga por debajo de este minimo se manda a Gesio como 0.
         "stock_minimo": 3,
     },
     "cambrass": {
@@ -88,6 +87,13 @@ PROVEEDORES = {
         "ficheros":  ["Stock1.xls", "Stock2.xls"],
         "col_ean":   "EAN",
         "col_stock": "Disponible",
+        # Colchon de 1 unidad (09-dic-2026): el stock de Cambrass es real, pero
+        # lo leemos una vez al dia y la ultima unidad la puede vender otra
+        # tienda antes que nosotros (pedido MJT573, 3-dic: la web vendio la
+        # unica unidad declarada y al pedirla ya no existia). Con 1 unidad se
+        # manda 0; desde 2 unidades, lo que diga Cambrass. Vale para el FTP y
+        # para la URL complementaria (y para Momcozy, que viene en el feed).
+        "stock_minimo": 2,
         # Complemento: Cambrass excluye del FTP los articulos baratos (los saca
         # del dropshipping), pero SI los sirve y Nenelandia SI los vende. Para
         # esos EAN (y SOLO para los que no vengan en el FTP) seguimos leyendo

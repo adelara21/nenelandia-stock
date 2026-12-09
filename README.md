@@ -34,9 +34,13 @@ los 6 intentos sigue mal, aplica el freno de seguridad (no publica y avisa).
 **Colchón de stock en Bimbidreams (18-sep-2026):** Bimbidreams deja a veces
 1 unidad declarada en artículos que en realidad están agotados. Todo lo que
 venga de Bimbi con menos de 3 unidades se manda a Gesio como **0**. Se ajusta
-con `stock_minimo` en la config del proveedor (`PROVEEDORES`); Cambrass no lo
-lleva porque su stock bajo es real. Para aplicarlo también a Cambrass basta
-con añadirle la misma línea.
+con `stock_minimo` en la config del proveedor (`PROVEEDORES`).
+
+**Colchón de 1 unidad en Cambrass (09-dic-2026):** el stock de Cambrass es
+real, pero se lee una vez al día y la última unidad la puede vender otra tienda
+antes que nosotros (pedido MJT573 del 3-dic: la web vendió la única unidad y al
+pedirla ya no existía). Lo que venga de Cambrass con 1 unidad se manda como
+**0**; desde 2 unidades se manda lo que diga Cambrass (`stock_minimo: 2`).
 
 ---
 
