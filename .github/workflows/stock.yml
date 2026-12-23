@@ -50,3 +50,21 @@ jobs:
           git add masters docs/stock.csv
           git commit -m "stock $(date -u +%Y-%m-%d)" || echo "Sin cambios que publicar"
           git push
+
+  # Despues de publicar: avisa por correo (fallo de GitHub) si un proveedor lleva
+  # mas de 4 dias sin mover su stock. No toca el stock ya publicado.
+  vigilar:
+    name: AVISO - proveedor con el stock parado
+    needs: generar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar el repositorio con historial
+        uses: actions/checkout@v6
+        with:
+          ref: main            # lo recien publicado, no el commit que arranco
+          fetch-depth: 40
+
+      - name: Comprobar cada proveedor por separado
+        run: python3 vigilar_parados.py
