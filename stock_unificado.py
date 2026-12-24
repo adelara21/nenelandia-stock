@@ -116,6 +116,14 @@ PROVEEDORES = {
     },
 }
 
+# Ultima lectura buena de la URL complementaria (solo lo que el FTP no trae).
+# Desde el 23-dic-2026 la web de Cambrass devuelve HTML a GitHub en vez del CSV
+# y eso paraba TAMBIEN a Bimbidreams y al FTP. Ahora, si la URL falla, se usa
+# esta copia, se publica todo lo demas y vigilar_parados.py avisa por correo.
+ESTADO_DIR = "estado"
+INTENTOS_EXTRA = 3        # la URL no es imprescindible: menos espera
+MIN_FILAS_EXTRA = 500     # hoy trae ~1.750 vendibles; por debajo, lectura rota
+
 MASTERS_DIR = "masters"  # historico de EAN vistos, un JSON por proveedor
 # ===============================================================
 
@@ -178,18 +186,18 @@ def _parece_html(texto):
     return cabeza.startswith("<") or "<!doctype" in cabeza or "<html" in cabeza
 
 
-def _con_reintentos(intento, nombre):
-    """Ejecuta intento() hasta REINTENTOS veces. Devuelve el resultado o
+def _con_reintentos(intento, nombre, intentos=REINTENTOS):
+    """Ejecuta intento() hasta `intentos` veces. Devuelve el resultado o
     aborta con el ultimo error."""
     ultimo = None
-    for n in range(1, REINTENTOS + 1):
+    for n in range(1, intentos + 1):
         try:
             return intento()
         except Exception as e:
             ultimo = e
-            print(f"[{nombre}] intento {n}/{REINTENTOS} fallido: {e}",
+            print(f"[{nombre}] intento {n}/{intentos} fallido: {e}",
                   file=sys.stderr)
-            if n < REINTENTOS:
+            if n < intentos:
                 espera = ESPERAS[min(n - 1, len(ESPERAS) - 1)]
                 print(f"[{nombre}] esperando {espera}s antes de reintentar",
                       file=sys.stderr)
@@ -197,7 +205,7 @@ def _con_reintentos(intento, nombre):
     abort(f"{nombre}: {ultimo}")
 
 
-def descargar(url, nombre="descarga"):
+def descargar(url, nombre="descarga", intentos=REINTENTOS):
     def intento():
         req = urllib.request.Request(
             url, headers={"User-Agent": "nenelandia-stock/1.0"})
@@ -210,7 +218,7 @@ def descargar(url, nombre="descarga"):
         if not texto.strip():
             raise RuntimeError("respuesta vacia")
         return texto
-    return _con_reintentos(intento, nombre)
+    return _con_reintentos(intento, nombre, intentos)
 
 
 def descargar_ftp(host, user, password, ficheros, nombre):
@@ -264,6 +272,33 @@ def parse_xls(contenido, cfg, nombre, fichero):
     return out
 
 
+def leer_extra(nombre, url, extra, del_ftp):
+    """{ean: stock} de los articulos que SOLO trae la URL complementaria.
+    Si la URL falla no para el proceso: devuelve la ultima lectura buena.
+    Se guarda solo lo que el FTP no traia: asi, un articulo que se cae del FTP
+    (agotado) va a 0 y no resucita con un dato viejo de la URL."""
+    ruta = os.path.join(ESTADO_DIR, f"{nombre}_url.json")
+    try:
+        filas = parse_feed(descargar(url, f"{nombre} URL complementaria",
+                                     INTENTOS_EXTRA), extra, nombre)
+        if len(filas) < MIN_FILAS_EXTRA:
+            abort(f"{nombre} URL complementaria: solo {len(filas)} filas")
+        estado = {"leido": HOY.isoformat(), "falla_desde": None,
+                  "stock": {e: s for e, s in filas.items() if e not in del_ftp}}
+    except SystemExit:                # abort(): aqui NO es motivo para parar
+        if not os.path.exists(ruta):
+            raise
+        with open(ruta, encoding="utf-8") as f:
+            estado = json.load(f)
+        estado["falla_desde"] = estado["falla_desde"] or HOY.isoformat()
+        print(f"[{nombre}] la URL complementaria falla: se sigue adelante con "
+              f"su ultima lectura buena, del {estado['leido']}")
+    os.makedirs(ESTADO_DIR, exist_ok=True)
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump(estado, f, ensure_ascii=False, indent=0, sort_keys=True)
+    return {e: s for e, s in estado["stock"].items() if e not in del_ftp}
+
+
 def leer_proveedor(nombre, cfg):
     """Descarga y parsea el feed de un proveedor segun su tipo.
     Devuelve {ean: stock}."""
@@ -290,12 +325,9 @@ def leer_proveedor(nombre, cfg):
             if not url:
                 abort(f"Falta la URL complementaria de {nombre}: define el "
                       f"Secret '{extra['url_env']}'.")
-            aportados = 0
-            for ean, st in parse_feed(descargar(url, f"{nombre} URL complementaria"), extra, nombre).items():
-                if ean not in out:
-                    out[ean] = st
-                    aportados += 1
-            print(f"[{nombre}] URL complementaria: {aportados} EAN "
+            aportados = leer_extra(nombre, url, extra, out)
+            out.update(aportados)
+            print(f"[{nombre}] URL complementaria: {len(aportados)} EAN "
                   f"que el FTP no traia")
         return out
     # tipo por defecto: CSV por URL

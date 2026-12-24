@@ -91,6 +91,16 @@ def main():
             parados.append(f"{nombre.upper()} lleva {int(dias)} dias sin mover su stock "
                            f"(ultimo cambio: {fecha:%d-%m-%Y}). Preguntar al proveedor "
                            f"si su fichero esta parado o si estan cerrados.")
+    # URL complementaria caida: se publica con su ultima lectura buena, pero
+    # esos articulos (y solo esos) llevan stock congelado. Ver leer_extra().
+    for ruta in sorted(glob.glob("estado/*_url.json")):
+        with open(ruta, encoding="utf-8") as f:
+            estado = json.load(f)
+        if estado["falla_desde"]:
+            nombre = os.path.basename(ruta)[:-len("_url.json")].upper()
+            parados.append(f"La URL de {nombre} falla desde el {estado['falla_desde']}. "
+                           f"{len(estado['stock'])} articulos que no vienen en el FTP siguen "
+                           f"con el stock del {estado['leido']}. Lo demas se ha actualizado bien.")
     for texto in parados:
         print(f"::error title=Stock de proveedor parado::{texto}")
     sys.exit(1 if parados else 0)

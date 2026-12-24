@@ -47,7 +47,7 @@ jobs:
         run: |
           git config user.name "stock-bot"
           git config user.email "stock-bot@users.noreply.github.com"
-          git add masters docs/stock.csv
+          git add masters estado docs/stock.csv
           git commit -m "stock $(date -u +%Y-%m-%d)" || echo "Sin cambios que publicar"
           git push
 
